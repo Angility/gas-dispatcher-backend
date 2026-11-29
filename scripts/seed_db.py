@@ -3,126 +3,271 @@ import asyncio
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.db.session import async_session_factory
+from sqlalchemy import select
+
 from app.db import (
-    Role, User, GRS, Gate, Consumer, Equipment,
-    Contract, ContractPriority, AllocatedPlan, DailyLedger
+    GRS,
+    AllocatedPlan,
+    Consumer,
+    Contract,
+    ContractPriority,
+    DailyLedger,
+    Equipment,
+    Gate,
+    Role,
+    User,
 )
+from app.db.session import async_session_factory
+
+
+# ---------- ХЕЛПЕРЫ ----------
+async def get_or_create(session, model, defaults=None, **filters):
+    """Возвращает существующую запись или создаёт новую."""
+    stmt = select(model).filter_by(**filters)
+    result = await session.execute(stmt)
+    obj = result.scalar_one_or_none()
+    if obj:
+        return obj, False
+    obj = model(**{**filters, **(defaults or {})})
+    session.add(obj)
+    await session.flush()
+    return obj, True
 
 
 async def seed_database():
-    """Заполняет БД тестовыми данными."""
     print("🌱 Начинаем заполнение БД тестовыми данными...")
-    
+
     async with async_session_factory() as session:
-        # 1. Создаем роль и пользователя
-        role = Role(name="admin", description="Администратор системы")
-        session.add(role)
-        await session.flush()  # Получаем ID роли
-        
-        user = User(
-            name="Тестовый Диспетчер",
+        # 1. Роли
+        admin_role, _ = await get_or_create(
+            session, Role, name="admin", defaults={"description": "Администратор"}
+        )
+        dispatcher_role, _ = await get_or_create(
+            session, Role, name="dispatcher", defaults={"description": "Диспетчер"}
+        )
+        _viewer_role, _ = await get_or_create(
+            session, Role, name="viewer", defaults={"description": "Только просмотр"}
+        )
+
+        # 2. Пользователи
+        _admin_user, _ = await get_or_create(
+            session,
+            User,
+            login="admin",
+            defaults={
+                "name": "Системный Админ",
+                "email": "admin@example.com",
+                "password_hash": "fake_hash",
+                "salt": "fake_salt",
+                "id_role": admin_role.id,
+            },
+        )
+        _dispatcher_user, _ = await get_or_create(
+            session,
+            User,
             login="dispatcher",
-            email="test@example.com",
-            password_hash="fake_hash_for_seed",
-            salt="fake_salt",
-            id_role=role.id
+            defaults={
+                "name": "Иван Диспетчеров",
+                "email": "dispatcher@example.com",
+                "password_hash": "fake_hash",
+                "salt": "fake_salt",
+                "id_role": dispatcher_role.id,
+            },
         )
-        session.add(user)
-        
-        # 2. Создаем ГРС и выход
-        grs = GRS(name="ГРС Северная", ais_code="GRS001")
-        session.add(grs)
-        await session.flush()
-        
-        gate = Gate(name="Выход №1", ais_code="GATE001", id_grs=grs.id)
-        session.add(gate)
-        await session.flush()
-        
-        # 3. Создаем потребителя
-        consumer = Consumer(name="ООО ТестГаз", ais_code="CONS001")
-        session.add(consumer)
-        await session.flush()
-        
-        # 4. Создаем оборудование
-        equipment = Equipment(
-            name="Узел учета №1", 
-            ais_code="EQ001", 
-            id_gate=gate.id, 
-            id_consumer=consumer.id
+
+        # 3. ГРС (2 штуки)
+        grs1, _ = await get_or_create(
+            session, GRS, ais_code="GRS001", defaults={"name": "ГРС Северная"}
         )
-        session.add(equipment)
-        await session.flush()
-        
-        # 5. Создаем два договора для этого потребителя
-        contract_primary = Contract(name="ДОГ-2026-001", ais_code="CTR001", id_consumer=consumer.id)
-        contract_secondary = Contract(name="ДОГ-2026-002", ais_code="CTR002", id_consumer=consumer.id)
-        session.add_all([contract_primary, contract_secondary])
-        await session.flush()
-        
-        # 6. Настраиваем приоритеты договоров для оборудования
-        priority1 = ContractPriority(
-            id_equipment=equipment.id, 
-            id_contract=contract_primary.id, 
-            is_primary=True, 
-            priority=0
+        grs2, _ = await get_or_create(
+            session, GRS, ais_code="GRS002", defaults={"name": "ГРС Южная"}
         )
-        priority2 = ContractPriority(
-            id_equipment=equipment.id, 
-            id_contract=contract_secondary.id, 
-            is_primary=False, 
-            priority=1
+
+        # 4. Выходы ГРС (3 штуки)
+        gate1, _ = await get_or_create(
+            session,
+            Gate,
+            ais_code="GATE001",
+            defaults={"name": "Выход №1", "id_grs": grs1.id},
         )
-        session.add_all([priority1, priority2])
-        
-        # 7. Создаем планы на 5 дней
+        gate2, _ = await get_or_create(
+            session,
+            Gate,
+            ais_code="GATE002",
+            defaults={"name": "Выход №2", "id_grs": grs1.id},
+        )
+        gate3, _ = await get_or_create(
+            session,
+            Gate,
+            ais_code="GATE003",
+            defaults={"name": "Выход №1 (Юг)", "id_grs": grs2.id},
+        )
+
+        # 5. Потребители (2 штуки)
+        consumer1, _ = await get_or_create(
+            session, Consumer, ais_code="CONS001", defaults={"name": "ООО ТестГаз"}
+        )
+        consumer2, _ = await get_or_create(
+            session, Consumer, ais_code="CONS002", defaults={"name": "АО Металлург"}
+        )
+
+        # 6. Договоры (4 штуки)
+        contract1, _ = await get_or_create(
+            session,
+            Contract,
+            ais_code="CTR001",
+            defaults={"name": "ДОГ-2026-001", "id_consumer": consumer1.id},
+        )
+        contract2, _ = await get_or_create(
+            session,
+            Contract,
+            ais_code="CTR002",
+            defaults={"name": "ДОГ-2026-002", "id_consumer": consumer1.id},
+        )
+        contract3, _ = await get_or_create(
+            session,
+            Contract,
+            ais_code="CTR003",
+            defaults={"name": "ДОГ-2026-003", "id_consumer": consumer2.id},
+        )
+        contract4, _ = await get_or_create(
+            session,
+            Contract,
+            ais_code="CTR004",
+            defaults={"name": "ДОГ-2026-004", "id_consumer": consumer2.id},
+        )
+
+        # 7. Оборудование (3 узла с разными сценариями)
+        # EQ001: 1 договор (простой случай)
+        eq1, _ = await get_or_create(
+            session,
+            Equipment,
+            ais_code="EQ001",
+            defaults={
+                "name": "УУ №1 (1 договор)",
+                "id_gate": gate1.id,
+                "id_consumer": consumer1.id,
+            },
+        )
+        # EQ002: 2 договора (тест каскада основной+доп)
+        eq2, _ = await get_or_create(
+            session,
+            Equipment,
+            ais_code="EQ002",
+            defaults={
+                "name": "УУ №2 (2 договора)",
+                "id_gate": gate2.id,
+                "id_consumer": consumer1.id,
+            },
+        )
+        # EQ003: 3 договора (тест каскада с несколькими доп.)
+        eq3, _ = await get_or_create(
+            session,
+            Equipment,
+            ais_code="EQ003",
+            defaults={
+                "name": "УУ №3 (3 договора)",
+                "id_gate": gate3.id,
+                "id_consumer": consumer2.id,
+            },
+        )
+
+        # 8. Приоритеты договоров на оборудовании
+        await get_or_create(
+            session,
+            ContractPriority,
+            id_equipment=eq1.id,
+            id_contract=contract1.id,
+            defaults={"priority": 0, "is_primary": True},
+        )
+        await get_or_create(
+            session,
+            ContractPriority,
+            id_equipment=eq2.id,
+            id_contract=contract1.id,
+            defaults={"priority": 0, "is_primary": True},
+        )
+        await get_or_create(
+            session,
+            ContractPriority,
+            id_equipment=eq2.id,
+            id_contract=contract2.id,
+            defaults={"priority": 1, "is_primary": False},
+        )
+        await get_or_create(
+            session,
+            ContractPriority,
+            id_equipment=eq3.id,
+            id_contract=contract3.id,
+            defaults={"priority": 0, "is_primary": True},
+        )
+        await get_or_create(
+            session,
+            ContractPriority,
+            id_equipment=eq3.id,
+            id_contract=contract4.id,
+            defaults={"priority": 1, "is_primary": False},
+        )
+        await get_or_create(
+            session,
+            ContractPriority,
+            id_equipment=eq3.id,
+            id_contract=contract1.id,
+            defaults={"priority": 2, "is_primary": False},
+        )
+
+        # 9. Планы на 7 дней
         today = date.today()
-        for i in range(5):
+        plan_data = [
+            (eq1, contract1, Decimal("100.000")),
+            (eq2, contract1, Decimal("80.000")),
+            (eq2, contract2, Decimal("120.000")),
+            (eq3, contract3, Decimal("200.000")),
+            (eq3, contract4, Decimal("150.000")),
+            (eq3, contract1, Decimal("50.000")),
+        ]
+        for i in range(7):
             day = today + timedelta(days=i)
-            
-            plan_main = AllocatedPlan(
+            for eq, ctr, vol in plan_data:
+                await get_or_create(
+                    session,
+                    AllocatedPlan,
+                    period=day,
+                    id_equipment=eq.id,
+                    id_contract=ctr.id,
+                    defaults={"planned_volume": vol},
+                )
+
+        # 10. Факты за 3 дня (для проверки распределения)
+        fact_data = [
+            (today, eq1.id, Decimal("95.000")),
+            (today, eq2.id, Decimal("160.000")),  # Каскад: 80 в CTR001 + 80 в CTR002
+            (today, eq3.id, Decimal("320.000")),  # Каскад: 200 + 120 + 0
+            (today + timedelta(days=1), eq1.id, Decimal("100.000")),
+            (today + timedelta(days=1), eq2.id, Decimal("200.000")),
+        ]
+        for day, eq_id, vol in fact_data:
+            await get_or_create(
+                session,
+                DailyLedger,
                 period=day,
-                id_equipment=equipment.id,
-                id_contract=contract_primary.id,
-                planned_volume=Decimal("100.000")
+                id_equipment=eq_id,
+                defaults={"actual_volume": vol},
             )
 
-            if i == 0:
-                main_plan_today = plan_main
-
-
-            plan_sec = AllocatedPlan(
-                period=day,
-                id_equipment=equipment.id,
-                id_contract=contract_secondary.id,
-                planned_volume=Decimal("50.000")
-            )
-            session.add_all([plan_main, plan_sec])
-
-        await session.flush() 
-        
-        # 8. Вносим факт за сегодня (для проверки распределения)
-        ledger_entry = DailyLedger(
-            id_allocated_plan=main_plan_today.id,
-            actual_volume=Decimal("120.000")
-        )
-        session.add(ledger_entry)
-        
-        # Сохраняем всё
         await session.commit()
         print("✅ База данных успешно заполнена!")
-        print(f"   - ГРС: {grs.name}")
-        print(f"   - Оборудование: {equipment.name}")
-        print(f"   - Договоров: 2 (Основной + Дополнительный)")
-        print(f"   - Планов создано: 10 (на 5 дней)")
-        print(f"   - Факт внесен за: {today}")
+        print("   ГРС: 2 | Выходов: 3 | Потребителей: 2")
+        print("   Договоров: 4 | Оборудования: 3")
+        print(f"   Приоритетов: 6 | Планов: {6 * 7}")
+        print(f"   Фактов: {len(fact_data)}")
 
 
 if __name__ == "__main__":
     try:
         asyncio.run(seed_database())
-    except Exception as e:
+    except (RuntimeError, OSError, ValueError) as e:
         print(f"❌ Ошибка при заполнении БД: {e}")
         import traceback
+
         traceback.print_exc()

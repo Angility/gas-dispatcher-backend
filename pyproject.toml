@@ -34,3 +34,15 @@ dev = [
     "httpx (>=0.28.1,<0.29.0)",
     "pre-commit (>=4.7.0,<5.0.0)"
 ]
+
+[tool.mypy]
+python_version = "3.13"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+mypy_path = "."
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = "app.core.config"
+disable_error_code = ["call-arg"]
