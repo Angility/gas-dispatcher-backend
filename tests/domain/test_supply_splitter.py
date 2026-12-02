@@ -161,6 +161,16 @@ def test_split_volume_by_supply(
                 SupplyPlan(2, 1, Decimal(100)),
             ],
         ),
+        (
+            [
+                Allocation(1, Decimal(100), Decimal(100)),
+            ],
+            [
+                SupplyPlan(1, 1, Decimal(60)),
+                SupplyPlan(1, 2, Decimal("40.001")),
+                SupplyPlan(1, 3, Decimal(0)),
+            ],
+        ),
     ],
     ids=[
         "1. fact_above_zero_plan_is_empty",
@@ -168,6 +178,7 @@ def test_split_volume_by_supply(
         "3. supply_ratio_above_100_is_detected",
         "4. supply_ratio_below_0_is_detected",
         "5. no_supply_for_the_contract",
+        "6. negative_remaining_volume",
     ],
 )
 def test_split_supplies_invalid_inputs_raise_error(

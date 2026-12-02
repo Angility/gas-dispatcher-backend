@@ -84,6 +84,11 @@ def split_volume_by_supply(
 
         for i, supply in enumerate(contract_supplies):
             if i == last_index:
+                if remaining_actual_volume < 0:
+                    raise ValueError(
+                        f"Отрицательный остаток ({remaining_actual_volume}) при распределении объема "
+                        f"{current_contract.allocated_volume} по поставкам договора {current_contract.contract_id}"
+                    )
                 allocated = remaining_actual_volume
             else:
                 allocated = (
