@@ -1,10 +1,13 @@
-from app.db.models import Base
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import String, UniqueConstraint
 from typing import TYPE_CHECKING
+
+from sqlalchemy import String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.models import Base
 
 if TYPE_CHECKING:
     from .user import User
+
 
 class Role(Base):
     __tablename__ = "role"

@@ -9,8 +9,8 @@ from pathlib import Path
 # Добавляем корень проекта в PYTHONPATH, чтобы импорты работали
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.db.session import async_engine
 from app.db.models import Base
+from app.db.session import async_engine
 
 
 async def create_tables():
@@ -18,7 +18,7 @@ async def create_tables():
     print("🔌 Подключение к базе данных...")
     async with async_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    print("✅ Все 13 таблиц успешно созданы!")
+    print("✅ Все 14 таблиц успешно созданы!")
 
 
 async def drop_tables():

@@ -8,6 +8,8 @@ from sqlalchemy import select
 from app.db import (
     GRS,
     AllocatedPlan,
+    AllocatedSupply,
+    AppSetting,
     Consumer,
     Contract,
     ContractPriority,
@@ -15,6 +17,7 @@ from app.db import (
     Equipment,
     Gate,
     Role,
+    Supply,
     User,
 )
 from app.db.session import async_session_factory
@@ -255,11 +258,59 @@ async def seed_database():
                 defaults={"actual_volume": vol},
             )
 
+        # 11. Настройка (1 штука)
+        await get_or_create(
+            session,
+            AppSetting,
+            key="overrun_tolerance_percent",
+            defaults={
+                "value": "10",
+                "description": "Допустимый процент перебора по договору",
+            },
+        )
+
+        # 12. Поставки (3 штуки) и распределение по договорам (в процентах 0-100)
+        supply1, _ = await get_or_create(
+            session, Supply, ais_code="SUP001", defaults={"name": "Поставка Газпром №1"}
+        )
+        supply2, _ = await get_or_create(
+            session, Supply, ais_code="SUP002", defaults={"name": "Поставка Новатэк №2"}
+        )
+        supply3, _ = await get_or_create(
+            session,
+            Supply,
+            ais_code="SUP003",
+            defaults={"name": "Поставка Резерв №3 (приостановлена)"},
+        )
+
+        allocated_supplies_data = [
+            # CTR001: 100% на одну поставку
+            (contract1, supply1, Decimal("100.000")),
+            # CTR002: деление 60% / 40%
+            (contract2, supply1, Decimal("60.000")),
+            (contract2, supply2, Decimal("40.000")),
+            # CTR003: деление 75% / 25%
+            (contract3, supply1, Decimal("75.000")),
+            (contract3, supply2, Decimal("25.000")),
+            # CTR004: кейс с приостановленной поставкой (100% и 0%)
+            (contract4, supply2, Decimal("100.000")),
+            (contract4, supply3, Decimal("0.000")),
+        ]
+        for ctr, sup, ratio in allocated_supplies_data:
+            await get_or_create(
+                session,
+                AllocatedSupply,
+                id_contract=ctr.id,
+                id_supply=sup.id,
+                defaults={"allocation_ratio": ratio},
+            )
+
         await session.commit()
         print("✅ База данных успешно заполнена!")
+        print("   Настроек приложения: 1")
         print("   ГРС: 2 | Выходов: 3 | Потребителей: 2")
-        print("   Договоров: 4 | Оборудования: 3")
-        print(f"   Приоритетов: 6 | Планов: {6 * 7}")
+        print("   Договоров: 4 | Поставок: 3 | Распределений по поставкам: 7")
+        print(f"   Оборудования: 3 | Приоритетов: 6 | Планов: {6 * 7}")
         print(f"   Фактов: {len(fact_data)}")
 
 

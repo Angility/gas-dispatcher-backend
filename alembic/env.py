@@ -1,15 +1,18 @@
 # alembic/env.py
 import asyncio
 from logging.config import fileConfig
+
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
+
 from alembic import context
+
+# Импортируем настройки проекта для получения DATABASE_URL
+from app.core.config import settings
 
 # Импортируем Base и ВСЕ модели (чтобы Alembic видел всю схему)
 from app.db.models import Base
-# Импортируем настройки проекта для получения DATABASE_URL
-from app.core.config import settings 
 
 config = context.config
 
@@ -17,6 +20,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
+
 
 def run_migrations_offline() -> None:
     """Запуск миграций без подключения к БД (генерация SQL-скрипта)."""
@@ -31,19 +35,21 @@ def run_migrations_offline() -> None:
     with context.begin_transaction():
         context.run_migrations()
 
+
 def do_run_migrations(connection: Connection) -> None:
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
         context.run_migrations()
 
+
 async def run_async_migrations() -> None:
     """Асинхронный запуск миграций."""
     # Получаем базовую конфигурацию из alembic.ini
     configuration = config.get_section(config.config_ini_section, {})
-    
+
     # Явно передаем URL из наших настроек проекта
     configuration["sqlalchemy.url"] = settings.async_database_url
-    
+
     connectable = async_engine_from_config(
         configuration,
         prefix="sqlalchemy.",
@@ -55,9 +61,11 @@ async def run_async_migrations() -> None:
 
     await connectable.dispose()
 
+
 def run_migrations_online() -> None:
     """Запуск миграций онлайн."""
     asyncio.run(run_async_migrations())
+
 
 if context.is_offline_mode():
     run_migrations_offline()

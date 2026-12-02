@@ -1,5 +1,7 @@
-from typing import AsyncGenerator
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from collections.abc import AsyncGenerator
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
 from app.core.config import settings
 
 # 1. Создаем асинхронный движок (Пул соединений)
@@ -19,7 +21,7 @@ async_session_factory = async_sessionmaker(
 
 
 # 3. Функция-зависимость (Dependency Injection) для FastAPI
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
+async def get_db() -> AsyncGenerator[AsyncSession]:
     """Асинхронный генератор сессий базы данных.
     Каждый HTTP-запрос получает из фабрики свою изолированную сессию.
     """
