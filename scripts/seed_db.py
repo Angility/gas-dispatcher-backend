@@ -244,8 +244,12 @@ async def seed_database():
         # 10. Факты за 3 дня (для проверки распределения)
         fact_data = [
             (today, eq1.id, Decimal("95.000")),
-            (today, eq2.id, Decimal("160.000")),  # Каскад: 80 в CTR001 + 80 в CTR002
-            (today, eq3.id, Decimal("320.000")),  # Каскад: 200 + 120 + 0
+            (
+                today,
+                eq2.id,
+                Decimal("160.000"),
+            ),  # Каскад (политика A): 88 в CTR001 + 72 в CTR002
+            (today, eq3.id, Decimal("320.000")),  # Каскад (политика A): 220 + 100 + 0
             (today + timedelta(days=1), eq1.id, Decimal("100.000")),
             (today + timedelta(days=1), eq2.id, Decimal("200.000")),
         ]

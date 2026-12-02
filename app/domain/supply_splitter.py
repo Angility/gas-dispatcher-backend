@@ -31,7 +31,7 @@ def split_volume_by_supply(
         supplies : Перечень поставок по договорам и процент распределения газа
 
     Returns:
-        Список договоров с распределенным по поставкам объемом. (Allocation)
+        Список договоров с распределенным по поставкам объемом. (SupplyAllocation)
 
     Raises:
         ValueError: Сумма процентов распределения по отдельному договору не равна 100;
@@ -73,7 +73,7 @@ def split_volume_by_supply(
     result: list[SupplyAllocation] = []
 
     for current_contract in allocation:
-        contract_supplies = supplies_by_contract[current_contract.contract_id]
+        contract_supplies = supplies_by_contract.get(current_contract.contract_id)
         if not contract_supplies:
             raise ValueError(
                 f"[!] Нет поставок для договора {current_contract.contract_id}"
